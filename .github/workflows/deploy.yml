@@ -19,15 +19,17 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # Decide o ambiente e a URL pela branch que recebeu o push
+      # Decide o ambiente e a URL pela branch que recebeu o push.
+      # As URLs ficam em secrets do repositório (Settings > Secrets and variables > Actions), assim não aparecem nos logs:
+      # PROD_URL e DEV_URL.
       - name: Definir ambiente
         run: |
           if [ "${{ github.ref_name }}" = "main" ]; then
             echo "TARGET=prod" >> $GITHUB_ENV
-            echo "URL=https://agenda.187-41-125-189.sslip.io" >> $GITHUB_ENV
+            echo "URL=${{ secrets.PROD_URL }}" >> $GITHUB_ENV
           else
             echo "TARGET=dev" >> $GITHUB_ENV
-            echo "URL=https://agenda-dev.187-41-125-189.sslip.io" >> $GITHUB_ENV
+            echo "URL=${{ secrets.DEV_URL }}" >> $GITHUB_ENV
           fi
 
       # Monta a chave e a identidade da VPS na máquina do GitHub
@@ -48,6 +50,10 @@ jobs:
       # Confere se o site respondeu depois do deploy (tenta por até ~1 min)
       - name: Verificar se subiu
         run: |
+          if [ -z "$URL" ]; then
+            echo "::warning::Secret PROD_URL/DEV_URL não cadastrado; verificação do site pulada."
+            exit 0
+          fi
           for i in $(seq 1 12); do
             if curl -fsS -o /dev/null "$URL"; then echo "OK: $URL no ar"; exit 0; fi
             echo "Aguardando app subir... ($i/12)"; sleep 5

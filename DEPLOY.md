@@ -2,17 +2,17 @@
 
 Arquitetura: **Caddy** (único com portas 80/443, HTTPS automático) → rede Docker `proxy` → **agenda-app** (Express servindo API + build do React) → rede `interna` → **MySQL**.
 
-VPS: `187.41.125.189` (Hostinger), acesso como `root`. Endereço do app: **https://agenda.187-41-125-189.sslip.io**
+Nos exemplos abaixo, troque `IP_DA_VPS` pelo IP da VPS (Hostinger) e `IP-DA-VPS` pelo mesmo IP com hífens no lugar dos pontos, que é o formato do sslip.io. O acesso é como `root`. Endereço do app: **https://agenda.IP-DA-VPS.sslip.io**
 
 ## 1. DNS
 
-Nada a fazer por enquanto: o sslip.io resolve `agenda.187-41-125-189.sslip.io` direto para o IP.
-Quando tiver domínio próprio, crie um registro **A** `agenda` → `187.41.125.189` e troque o nome no `Caddyfile`.
+Nada a fazer por enquanto: o sslip.io resolve `agenda.IP-DA-VPS.sslip.io` direto para o IP.
+Quando tiver domínio próprio, crie um registro **A** `agenda` → `IP_DA_VPS` e troque o nome no `Caddyfile`.
 
 ## 2. Primeiro acesso e segurança básica
 
 ```bash
-ssh root@187.41.125.189
+ssh root@IP_DA_VPS
 apt update && apt upgrade -y
 ```
 
@@ -20,10 +20,10 @@ Chave SSH — no SEU computador (PowerShell). Gere a chave se ainda não tiver:
 
 ```powershell
 ssh-keygen -t ed25519
-type $env:USERPROFILE\.ssh\id_ed25519.pub | ssh root@187.41.125.189 "mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys"
+type $env:USERPROFILE\.ssh\id_ed25519.pub | ssh root@IP_DA_VPS "mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys"
 ```
 
-Abra **outro terminal** e teste `ssh root@187.41.125.189` — tem que entrar sem pedir a senha da VPS.
+Abra **outro terminal** e teste `ssh root@IP_DA_VPS` — tem que entrar sem pedir a senha da VPS.
 Só então, na VPS, desligue o login por senha (o root continua entrando, mas só com a chave):
 
 ```bash
@@ -75,7 +75,7 @@ docker compose up -d
 docker compose logs -f          # procure "certificate obtained successfully"
 ```
 
-Pronto: https://agenda.187-41-125-189.sslip.io
+Pronto: https://agenda.IP-DA-VPS.sslip.io
 
 Se o HTTPS não sair, confira se as portas 80 e 443 estão liberadas no `ufw` e no firewall do painel da Hostinger.
 
@@ -92,3 +92,17 @@ docker exec agenda-db sh -c 'mysqldump -u root -p"$MYSQL_ROOT_PASSWORD" agenda_e
 ```
 
 > Cuidado: `docker compose down -v` apaga o volume do banco. Use só `down` (sem `-v`).
+
+## Deploy automático (GitHub Actions)
+
+O workflow `.github/workflows/deploy.yml` faz o deploy a cada push: `develop` vai para o ambiente dev e `main` vai para a produção. Ele precisa destes cadastros em *Settings > Secrets and variables > Actions*:
+
+| Tipo | Nome | Valor |
+|------|------|-------|
+| Secret | `VPS_HOST` | IP da VPS |
+| Secret | `VPS_SSH_KEY` | Chave privada usada pelo deploy |
+| Secret | `VPS_KNOWN_HOSTS` | Saída de `ssh-keyscan IP_DA_VPS` |
+| Secret | `PROD_URL` | Endereço da produção, ex.: `https://agenda.IP-DA-VPS.sslip.io` |
+| Secret | `DEV_URL` | Endereço do dev, ex.: `https://agenda-dev.IP-DA-VPS.sslip.io` |
+
+As URLs ficam como secrets para não aparecerem nos logs do Actions, que são públicos. Sem `PROD_URL` e `DEV_URL` o deploy acontece normalmente, mas o passo que confere se o site respondeu é pulado, com um aviso na execução.
