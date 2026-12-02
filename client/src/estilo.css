@@ -485,6 +485,10 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   background-image: repeating-linear-gradient(to bottom, var(--linha) 0 1px, transparent 1px 48px);
 }
 .dia-col.hoje { background-color: #f0f4f7; }
+/* faixa da hora atual, no mesmo tom da coluna de hoje; no cruzamento com hoje fica um pouco mais escura */
+.faixa-agora { position: absolute; left: 0; right: 0; height: 48px; background: rgba(100, 130, 155, .1); pointer-events: none; }
+.hora.agora { background: rgba(100, 130, 155, .1); }
+.hora.agora span { color: var(--primaria); font-weight: 600; }
 .dia-col.alvo { outline: 2px dashed var(--primaria); outline-offset: -2px; background-color: rgba(204, 251, 241, .45); }
 .slot { position: absolute; left: 0; right: 0; height: 48px; cursor: pointer; }
 .slot:hover { background: rgba(204, 251, 241, .4); }
