@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { dataCurta, hoje, nomeDia, paraHora, paraMin, somarDias } from '../datas';
+import { useEffect, useLayoutEffect, useRef } from 'react';
+import { agora, dataCurta, hoje, nomeDia, paraHora, paraMin, somarDias } from '../datas';
 
 const ALTURA_HORA = 48;
 const PX_POR_MIN = ALTURA_HORA / 60;
@@ -62,6 +62,15 @@ export default function Grade({ segunda, atividades, onNovaOs, onAbrir, onSoltar
   const dataHoje = hoje();
   const gradeRef = useRef(null);
   const arraste = useRef(null);
+  const semanaAtual = dias.includes(dataHoje);
+
+  // Ao abrir a agenda (ou voltar para a semana atual), rola até a hora atual, deixando a hora
+  // anterior visível no topo. Nas outras semanas a rolagem fica onde estava.
+  useLayoutEffect(() => {
+    if (!semanaAtual) return;
+    const horaAnterior = Math.max(Math.floor(paraMin(agora()) / 60) - 1, 0);
+    gradeRef.current.scrollTop = horaAnterior * ALTURA_HORA;
+  }, [segunda, semanaAtual]);
 
   useEffect(() => {
     const el = gradeRef.current;
