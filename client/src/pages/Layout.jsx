@@ -32,7 +32,7 @@ export default function Layout() {
   return (
     <>
       <aside className="lateral">
-        <div className="marca"><span className="marca-icone"><IconeRaio /></span>Agenda</div>
+        <div className="marca"><span className="marca-icone"><IconeRaio /></span>Prestô</div>
         <nav aria-label="Menu principal">
           <NavLink to="/agenda"><IconeAgenda />Agenda</NavLink>
           <NavLink to="/clientes"><IconeClientes />Clientes</NavLink>
@@ -53,7 +53,7 @@ export default function Layout() {
 
       {/* celular: marca e conta no topo; o menu fica na barra inferior */}
       <header className="topo-celular">
-        <div className="marca"><span className="marca-icone"><IconeRaio /></span>Agenda</div>
+        <div className="marca"><span className="marca-icone"><IconeRaio /></span>Prestô</div>
         <details>
           <summary aria-label={`Conta de ${usuario.nome}`}><span className="avatar destaque">{iniciais(usuario.nome)}</span></summary>
           <div className="menu-conta">

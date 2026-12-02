@@ -2,7 +2,7 @@
   "name": "agenda-eletricista-server",
   "version": "0.1.0",
   "private": true,
-  "description": "Backend do sistema Tomada de Decisão (agenda do eletricista)",
+  "description": "Prestô: agenda, ordens de serviço e orçamentos para prestadores de serviço (API + frontend)",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
