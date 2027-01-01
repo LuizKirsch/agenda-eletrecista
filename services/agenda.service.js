@@ -41,7 +41,7 @@ async function avisoConflito(ids, transaction) {
   return gravadas.some((a) => conflitos.has(a.id));
 }
 
-// Atividade avulsa (vinda de item avulso do orçamento) não tem tipo: a descrição faz o papel do nome (RF 6.3)
+// Atividade avulsa (criada na OS ou vinda de item avulso do orçamento) não tem tipo: a descrição faz o papel do nome (RF 6.3)
 const tipoResumo = ({ tipo, descricao }) => (tipo ? { id: tipo.id, nome: tipo.nome, ativo: tipo.ativo } : { id: null, nome: descricao, ativo: null });
 
 // eletricistaIds opcional (lista) filtra a agenda (RF 1.13); o conflito só existe entre atividades do mesmo eletricista

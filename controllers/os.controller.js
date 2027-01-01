@@ -1,5 +1,5 @@
 const osService = require('../services/os.service');
-const { httpErro } = require('../middlewares/erros');
+const { httpErro, lerCampos } = require('../middlewares/erros');
 const { ehData, ehHora } = require('../services/horario');
 
 function lerId(valor) {
@@ -31,10 +31,14 @@ function lerOs(body) {
     const sufixo = ` (${i + 1}ª atividade)`;
     const id = lerId(linha?.id);
     const tipoId = lerId(linha?.tipo_atividade_id);
-    // sem tipo só a atividade avulsa já existente; o service confere
-    if (!tipoId && !id) throw httpErro(400, `Selecione o tipo de atividade${sufixo}.`);
+    // linha nova sem tipo é atividade avulsa e precisa de descrição (RF 6.3); a existente mantém a dela e o service confere
+    const avulsaNova = !tipoId && !id;
+    if (avulsaNova && typeof linha?.descricao !== 'string') throw httpErro(400, `Selecione o tipo de atividade${sufixo}.`);
+    const descricao = avulsaNova
+      ? lerCampos(linha, { descricao: { rotulo: `Descrição${sufixo}`, max: 100, obrigatorio: true } }).descricao
+      : null;
     // sem eletricista na linha, a atividade herda o responsável da OS (RF 6.22)
-    return { id, tipo_atividade_id: tipoId, eletricista_id: lerId(linha?.eletricista_id) ?? eletricistaId, ...lerHorario(linha, sufixo) };
+    return { id, tipo_atividade_id: tipoId, descricao, eletricista_id: lerId(linha?.eletricista_id) ?? eletricistaId, ...lerHorario(linha, sufixo) };
   });
   return { cliente_id: clienteId, endereco_id: enderecoId, eletricista_id: eletricistaId, observacao, atividades };
 }
