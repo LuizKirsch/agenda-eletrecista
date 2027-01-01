@@ -34,7 +34,7 @@ async function validarClienteEndereco({ cliente_id: clienteId, endereco_id: ende
 }
 
 // Linhas novas só aceitam tipo ativo; linha existente pode manter o tipo inativo que já tinha (RN 20).
-// Linha sem tipo só vale para uma atividade avulsa que já existe (RF 6.3).
+// Linha sem tipo é atividade avulsa: nova com descrição ou uma avulsa que já existe (RF 6.3).
 async function validarTipos(linhas, existentes, transaction) {
   const ids = [...new Set(linhas.map((l) => l.tipo_atividade_id).filter(Boolean))];
   const tipos = await TipoAtividade.findAll({ where: { id: ids }, transaction });
@@ -43,7 +43,7 @@ async function validarTipos(linhas, existentes, transaction) {
     const existente = linha.id && existentes.get(String(linha.id));
     if (existente && existente.status !== 'agendada') return;
     if (!linha.tipo_atividade_id) {
-      if (existente && existente.tipo_atividade_id === null) return;
+      if (existente ? existente.tipo_atividade_id === null : linha.descricao) return;
       throw httpErro(400, `Selecione o tipo de atividade (${i + 1}ª atividade).`);
     }
     const tipo = porId.get(String(linha.tipo_atividade_id));
@@ -80,6 +80,11 @@ const camposAtividade = (linha, i) => ({
   hora_inicio: linha.hora_inicio,
   hora_fim: linha.hora_fim,
   sequencia: i + 1,
+});
+
+// A descrição só é gravada na criação: na edição, a da avulsa não muda (RN 58)
+const camposAtividadeNova = (linha, i, osId) => ({
+  ...camposAtividade(linha, i), descricao: linha.descricao, ordem_servico_id: osId, status: 'agendada',
 });
 
 async function detalhar(id) {
@@ -125,7 +130,7 @@ function criar(dados) {
       cliente_id: dados.cliente_id, endereco_id: dados.endereco_id, eletricista_id: dados.eletricista_id, observacao: dados.observacao,
     }, { transaction });
     const atividades = await AtividadeOs.bulkCreate(
-      dados.atividades.map((l, i) => ({ ...camposAtividade(l, i), ordem_servico_id: os.id, status: 'agendada' })),
+      dados.atividades.map((l, i) => camposAtividadeNova(l, i, os.id)),
       { transaction },
     );
     const ids = atividades.map((a) => a.id);
@@ -170,10 +175,7 @@ function atualizar(id, dados) {
         await existente.update(existente.status === 'agendada' ? camposAtividade(linha, i) : { sequencia: i + 1 }, { transaction });
         ids.push(existente.id);
       } else {
-        const nova = await AtividadeOs.create(
-          { ...camposAtividade(linha, i), ordem_servico_id: os.id, status: 'agendada' },
-          { transaction },
-        );
+        const nova = await AtividadeOs.create(camposAtividadeNova(linha, i, os.id), { transaction });
         ids.push(nova.id);
       }
     }

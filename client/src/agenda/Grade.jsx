@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { dataCurta, hoje, nomeDia, paraHora, paraMin, somarDias } from '../datas';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { agora, dataCurta, hoje, nomeDia, paraHora, paraMin, somarDias } from '../datas';
 
 const ALTURA_HORA = 48;
 const PX_POR_MIN = ALTURA_HORA / 60;
@@ -62,6 +62,22 @@ export default function Grade({ segunda, atividades, onNovaOs, onAbrir, onSoltar
   const dataHoje = hoje();
   const gradeRef = useRef(null);
   const arraste = useRef(null);
+  const semanaAtual = dias.includes(dataHoje);
+  const [horaAtual, setHoraAtual] = useState(() => Math.floor(paraMin(agora()) / 60));
+
+  // Atualiza a faixa da hora atual quando a hora vira.
+  useEffect(() => {
+    const id = setInterval(() => setHoraAtual(Math.floor(paraMin(agora()) / 60)), 60 * 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  // Ao abrir a agenda (ou voltar para a semana atual), rola até a hora atual, deixando a hora
+  // anterior visível no topo. Nas outras semanas a rolagem fica onde estava.
+  useLayoutEffect(() => {
+    if (!semanaAtual) return;
+    const horaAnterior = Math.max(Math.floor(paraMin(agora()) / 60) - 1, 0);
+    gradeRef.current.scrollTop = horaAnterior * ALTURA_HORA;
+  }, [segunda, semanaAtual]);
 
   useEffect(() => {
     const el = gradeRef.current;
@@ -176,11 +192,14 @@ export default function Grade({ segunda, atividades, onNovaOs, onAbrir, onSoltar
         ))}
 
         <div className="eixo-horas">
-          {HORAS.map((h) => <div key={h} className="hora"><span>{paraHora(h * 60)}</span></div>)}
+          {HORAS.map((h) => (
+            <div key={h} className={`hora${semanaAtual && h === horaAtual ? ' agora' : ''}`}><span>{paraHora(h * 60)}</span></div>
+          ))}
         </div>
 
         {dias.map((d) => (
           <div key={d} className={`dia-col${d === dataHoje ? ' hoje' : ''}`} data-data={d}>
+            {semanaAtual && <div className="faixa-agora" style={{ top: horaAtual * ALTURA_HORA }} aria-hidden="true" />}
             {HORAS.map((h) => (
               <div
                 key={h}

@@ -14,12 +14,15 @@ function fimPara(inicio, tipo) {
   return paraHora((paraMin(inicio) + tipo.duracao_padrao_min) % 1440);
 }
 
+// Valor do select para a atividade fora do catálogo, só em linha nova (RF 6.3); o fim é informado à mão
+const AVULSA = 'avulsa';
+
 const SEM_TIPO_ATIVO = 'Não há tipos de atividade ativos. Cadastre ou reative um tipo para criar uma OS.';
 
 // RF 1.9: nova linha começa no fim da anterior, na mesma data; o tipo fica para o usuário escolher
 function linhaApos(anterior, tipos, chave, eletricistaId) {
   if (!tipos.some((t) => t.ativo)) return null;
-  return { chave, tipo_atividade_id: '', data: anterior.data, hora_inicio: anterior.hora_fim, hora_fim: '', eletricista_id: eletricistaId };
+  return { chave, tipo_atividade_id: '', descricao: '', data: anterior.data, hora_inicio: anterior.hora_fim, hora_fim: '', eletricista_id: eletricistaId };
 }
 
 export default function OsForm({ osId, data, hora, titulo, adicionarAtividade, onFechar, onSalvo }) {
@@ -52,7 +55,7 @@ export default function OsForm({ osId, data, hora, titulo, adicionarAtividade, o
           setObservacao(os.observacao ?? '');
           setEletricistaId(os.eletricista ? String(os.eletricista.id) : '');
           const existentes = os.atividades.map((a) => ({
-            // atividade avulsa (item avulso do orçamento) não tem tipo e mantém a descrição (RF 6.3)
+            // atividade avulsa já gravada não tem tipo e mantém a descrição (RN 58)
             chave: novaChave(), id: a.id, tipoOriginal: a.tipo.id, tipo_atividade_id: a.tipo.id ? String(a.tipo.id) : '', avulsa: a.tipo.id ? null : a.tipo.nome,
             data: a.data, hora_inicio: a.hora_inicio, hora_fim: a.hora_fim, eletricista_id: a.eletricista ? String(a.eletricista.id) : '',
             // RN 9: concluída/cancelada fica só leitura na edição
@@ -62,7 +65,7 @@ export default function OsForm({ osId, data, hora, titulo, adicionarAtividade, o
           setLinhas(nova ? [...existentes, nova] : existentes);
         } else {
           setLinhas([{
-            chave: novaChave(), tipo_atividade_id: '', data: data ?? hoje(), hora_inicio: hora ?? '08:00', hora_fim: '', eletricista_id: '',
+            chave: novaChave(), tipo_atividade_id: '', descricao: '', data: data ?? hoje(), hora_inicio: hora ?? '08:00', hora_fim: '', eletricista_id: '',
           }]);
         }
       })
@@ -113,7 +116,11 @@ export default function OsForm({ osId, data, hora, titulo, adicionarAtividade, o
       endereco_id: enderecoId,
       observacao,
       eletricista_id: eletricistaId,
-      atividades: linhas.map(({ id, tipo_atividade_id, data: d, hora_inicio, hora_fim, eletricista_id }) => ({ id, tipo_atividade_id, data: d, hora_inicio, hora_fim, eletricista_id: eletricista_id || eletricistaId })),
+      atividades: linhas.map(({ id, tipo_atividade_id, descricao, data: d, hora_inicio, hora_fim, eletricista_id }) => ({
+        id,
+        ...(tipo_atividade_id === AVULSA ? { tipo_atividade_id: null, descricao } : { tipo_atividade_id }),
+        data: d, hora_inicio, hora_fim, eletricista_id: eletricista_id || eletricistaId,
+      })),
     };
     try {
       onSalvo(await api(osId ? `/os/${osId}` : '/os', { method: osId ? 'PUT' : 'POST', body }));
@@ -175,7 +182,10 @@ export default function OsForm({ osId, data, hora, titulo, adicionarAtividade, o
                       onChange={(v) => alterarLinha(l.chave, { tipo_atividade_id: v })}
                       required
                       placeholder="Selecione a atividade"
-                      opcoes={tipos.filter((t) => t.ativo || String(t.id) === String(l.tipoOriginal)).map((t) => ({ valor: t.id, rotulo: `${t.nome} · ${t.duracao_padrao_min} min${t.ativo ? '' : ' (inativo)'}`, desabilitada: !t.ativo }))}
+                      opcoes={[
+                        ...(l.id ? [] : [{ valor: AVULSA, rotulo: 'Avulsa (fora do catálogo)' }]),
+                        ...tipos.filter((t) => t.ativo || String(t.id) === String(l.tipoOriginal)).map((t) => ({ valor: t.id, rotulo: `${t.nome} · ${t.duracao_padrao_min} min${t.ativo ? '' : ' (inativo)'}`, desabilitada: !t.ativo })),
+                      ]}
                     />
                   )}
                   {linhas.length > 1 && !l.encerrada && (
@@ -184,6 +194,9 @@ export default function OsForm({ osId, data, hora, titulo, adicionarAtividade, o
                     </button>
                   )}
                 </div>
+                {l.tipo_atividade_id === AVULSA && (
+                  <label className="inteira">Descrição<input value={l.descricao} maxLength={100} onChange={(e) => alterarLinha(l.chave, { descricao: e.target.value })} required /></label>
+                )}
                 <label className="inteira">
                   Eletricista
                   <SelectBusca value={l.eletricista_id} disabled={!!l.encerrada} onChange={(v) => alterarLinha(l.chave, { eletricista_id: v })} required
