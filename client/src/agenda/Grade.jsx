@@ -4,6 +4,7 @@ import { agora, dataCurta, hoje, nomeDia, paraHora, paraMin, somarDias } from '.
 const ALTURA_HORA = 48;
 const PX_POR_MIN = ALTURA_HORA / 60;
 const SEGURAR_MS = 300;
+const FOLGA_TOQUE = 10; // px que o dedo pode tremer sem virar rolagem nem arraste
 const ALTURA_MIN = 20;
 const HORAS = Array.from({ length: 24 }, (_, h) => h);
 
@@ -84,8 +85,17 @@ export default function Grade({ segunda, atividades, onNovaOs, onAbrir, onSoltar
     const bloquearRolagem = (e) => {
       if (arraste.current?.ativo) e.preventDefault();
     };
+    // O navegador gera um clique logo após o toque. Como o detalhe já abriu no pointerup, esse clique
+    // cairia no fundo do modal e o fecharia na hora.
+    const evitarCliqueFantasma = (e) => {
+      if (e.cancelable && e.target.closest('.bloco')) e.preventDefault();
+    };
     el.addEventListener('touchmove', bloquearRolagem, { passive: false });
-    return () => el.removeEventListener('touchmove', bloquearRolagem);
+    el.addEventListener('touchend', evitarCliqueFantasma, { passive: false });
+    return () => {
+      el.removeEventListener('touchmove', bloquearRolagem);
+      el.removeEventListener('touchend', evitarCliqueFantasma);
+    };
   }, []);
 
   function ativar(ctx, pointerId) {
@@ -135,7 +145,7 @@ export default function Grade({ segunda, atividades, onNovaOs, onAbrir, onSoltar
     const distancia = Math.hypot(e.clientX - ctx.x0, e.clientY - ctx.y0);
     if (!ctx.ativo) {
       if (ctx.toque) {
-        if (distancia > 10) limpar(ctx);
+        if (distancia > FOLGA_TOQUE) limpar(ctx);
         return;
       }
       if (distancia <= 5) return;
@@ -143,6 +153,8 @@ export default function Grade({ segunda, atividades, onNovaOs, onAbrir, onSoltar
       if (!ctx.arrastavel) return;
       ativar(ctx, e.pointerId);
     }
+    // dedo tremendo depois de segurar não é arraste: ao soltar, abre o detalhe em vez de remarcar
+    if (ctx.toque && !ctx.moveu && distancia <= FOLGA_TOQUE) return;
     ctx.moveu = true;
     ctx.fantasma.style.left = `${e.clientX - ctx.dx}px`;
     ctx.fantasma.style.top = `${e.clientY - ctx.dy}px`;
@@ -169,7 +181,7 @@ export default function Grade({ segunda, atividades, onNovaOs, onAbrir, onSoltar
         const referencia = unidade.itens.find((a) => a.status === 'agendada');
         onSoltar(referencia, coluna.dataset.data, inicio + paraMin(referencia.hora_inicio) - unidade.ini, { osInteira: true });
       }
-    } else if (!ativo && !moveu) {
+    } else if (!moveu) {
       onAbrir(unidade.itens);
     }
   }
